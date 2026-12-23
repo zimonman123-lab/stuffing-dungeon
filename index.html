@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stuffing Dungeon</title>
+<meta name="claude:search" content="A first-person and VR dungeon crawler played with arm-swinging movement, in the style of a Gorilla Tag fan game. You are a stuffed monkey getting through random dungeon floors of saws, swinging axes, spikes, crushers, boulders and fire, and every hit bursts cotton stuffing. There are bears, mimic chests, a button shop, two bot friends and a boss. Dark torchlit 3D look.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Chewy&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/game.css">
+<script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="c" tabindex="-1" aria-label="Stuffing Dungeon game view"></canvas>
+<div id="hurt"></div>
+<div id="hud" hidden>
+  <div id="stuff" aria-label="Stuffing left"></div>
+  <div id="purse"><span id="coins">0</span><span id="key" hidden>key</span></div>
+  <div id="where"></div>
+  <div id="dot"></div>
+  <div id="hint"></div>
+</div>
+<div id="toast" role="status"><b></b><span></span></div>
+<div id="touch" hidden><button id="tJump">Jump</button><button id="tHit">Hit</button><button id="tPause" aria-label="Pause">II</button></div>
+<main id="menu">
+  <section id="title" class="page">
+    <h1>Stuffing<br>Dungeon</h1>
+    <p id="tag">You are a stuffed monkey. The dungeon would like to see what is inside you.</p>
+    <nav id="tnav">
+      <button id="play" class="big" disabled>Waking up the saws…</button>
+      <button id="cont" hidden></button>
+      <button id="vr" hidden>Enter VR</button>
+      <button id="how">How to play</button>
+      <button id="opts">Settings</button>
+    </nav>
+    <p id="vrwhy"></p>
+  </section>
+  <section id="howto" class="page card" hidden>
+    <h2>How to play</h2>
+    <div class="cols">
+      <div><h3>In a headset</h3><p>Swing your arms and push off the floor and walls. Push harder to jump. Grip to hold on to nets and ledges. Hit things with your hands. Right stick turns, B or Y pauses.</p></div>
+      <div><h3>Mouse and keys</h3><p><b>WASD</b> move, <b>Space</b> jump (hold for height, again at a wall to kick off it), <b>click</b> hit, <b>Shift</b> walk slowly, <b>Esc</b> pause. Walk into nets and ledges to climb.</p></div>
+      <div><h3>Phone</h3><p>Left thumb moves, right thumb looks. Jump and Hit are on the right.</p></div>
+      <div><h3>Down there</h3><p>Slap chests, big buttons and the shop. Buttons are money. Cotton heals. Bears can be punched, or led into a saw. Each floor has one key, one locked gate and one hole to jump down.</p></div>
+    </div>
+    <button data-back>Back</button>
+  </section>
+  <section id="settings" class="page card" hidden>
+    <h2>Settings</h2>
+    <div id="rows"></div>
+    <button data-back>Back</button>
+  </section>
+  <section id="pause" class="page card" hidden>
+    <h2>Paused</h2>
+    <button id="resume" class="big">Keep going</button>
+    <button id="again">Back to the room's door</button>
+    <button id="opts2">Settings</button>
+    <button id="quit">Quit to title</button>
+  </section>
+  <section id="over" class="page card" hidden>
+    <h2></h2><p></p><dl></dl>
+    <button id="onward" class="big">Go deeper</button>
+    <button id="quit2">Title</button>
+  </section>
+</main>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
