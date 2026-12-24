@@ -22,6 +22,13 @@ def courses(hs, wmin, wmax, seed):
         prev = e; y += h
     return R
 
+def fold(R, ins, dep, h, c, rough, s=.0045, amt=1., hi=100):
+    """the game folds the rim of every block down into the joint (ins: REL in js/geo.js) and stretches it. small pits would turn into the teeth of a comb there, so the rim is worn smooth and gets a grain that is squeezed just as much beforehand"""
+    e = np.zeros((H, W)); side = np.zeros((H, W), bool); k = np.hypot(ins, dep) / ins * 1.25
+    for x0, x1, y0, y1 in R: dx = X - (x0 + x1) / 2; dx -= np.round(dx / 4) * 4; dy = Y - (y0 + y1) / 2; dy -= np.round(dy / 2) * 2; a = (x1 - x0) / 2 - abs(dx); b = (y1 - y0) / 2 - abs(dy); w = np.minimum(a, b) > e; e[w] = np.minimum(a, b)[w]; side[w] = (a < b)[w]
+    g = np.where(side, field(901, 1.3, 14, hi, ax=k), field(902, 1.3, 14, hi, ay=k)) * amt; q = field(903, 2., 4, 30)
+    m = 1 - smooth(ins - .002, ins + .006, e); return lerp(h, blur(h, s) + g * .00030 + q * .0004, m), mixc(c, np.stack([blur(c[..., i], s) for i in range(3)], -1) * (1 + g * .075 + q * .05)[..., None], m), lerp(rough, blur(rough, s), m)
+
 def castle(out):
     """big dressed blocks, old lime mortar, damp"""
     R = courses([.30, .37, .33, .36, .27, .37], .36, .82, 11); d, i, u, v = stones(R, 21, gap=.007, bev=.02, warpk=.009, corner=.028); n = len(R); r = rng(5); inn = d > 0
@@ -29,18 +36,18 @@ def castle(out):
     # the face: a slow belly, tool marks, broken places, grain
     a = np.where(per() > 0, .75, 2.3) + per(.12); tool = np.sin((u * np.cos(a) + v * np.sin(a)) * 2 * np.pi * 22 + f1 * 1.6 + f2 * .9) * smooth(.2, 1.5, field(35, 2, 1, 9)) * smooth(-1.2, 1.2, f3 + f2); face = f1 * .0042 + f2 * .0014 + f3 * .00033 + fc * .030 * smooth(-.6, 1.4, field(36, 2, .8, 5)) + tool * .0004 - pits(37, 45, 1.5) * .0022 - pits(38, 110, 1.3) * .0009 + u * per(.012) + v * per(.018)
     chip = smooth(.9, 2.4, field(39, 2.0, 2.5, 30)) * (1 - smooth(.0, .06, d)); bev = np.sqrt(np.clip(1 - (1 - np.clip(d / .030, 0, 1)) ** 2, 0, 1)); st = .030 * bev + face * smooth(0, .03, d) + per(.0045) - chip * .013; ck = cracks(41, 9, .0017, .9); st = st - ck * .006 * inn
-    mort = .0075 + field(51, 1.4, 5, 200) * .0016 + field(52, 2.4, .6, 5) * .0035 - pits(53, 60, 1.3) * .003; h = np.where(inn, np.maximum(st, mort), mort); isM = smooth(.0005, .0035, mort - np.where(inn, st, -1.)); h = blur(h, .0007)
+    mort = .0075 + field(51, 2.2, 5, 60) * .0012 + field(54, .8, 60, 220) * .00016 + field(52, 2.4, .6, 5) * .0035 - pits(53, 45, 1.6) * .0016; h = np.where(inn, np.maximum(st, mort), mort); isM = smooth(.0005, .0035, mort - np.where(inn, st, -1.)); h = blur(h, .0007)
     ao = occlusion(h)
     base = tone(np.clip(.5 + per(.24) + f1 * .07 + field(61, 2.2, .5, 4) * .12, 0, 1), (74, 68, 62), (108, 99, 88), (131, 121, 106), (156, 146, 128)); hue = per(1.); base = base * (1 + np.stack([hue * .035, hue * .006, -hue * .045], -1)); base *= (1 + f3 * .045 + f2 * .05 - pits(38, 110, 1.3) * .22 - pits(37, 45, 1.5) * .16)[..., None]
     sp = field(62, .6, 90, 240); base *= (1 + np.clip(sp - 1.6, 0, 2) * .16 - np.clip(-sp - 1.7, 0, 2) * .22)[..., None]; wear = smooth(.0, .5, blur(h, .004) * 0 + (h - blur(h, .012)) / .004); base = mixc(base, base * 1.22 + .02, wear * .55)
     mc = tone(np.clip(.5 + field(63, 2, .7, 30) * .2, 0, 1), (92, 84, 74), (128, 118, 103), (150, 140, 124)) * (1 + field(64, .8, 60, 240) * .07)[..., None]; c = mixc(base, mc, isM)
     # what the years left: dirt in the low places, water marks, soot, white salt, a skin of green
     dirt = smooth(.92, .45, ao) * (.6 + .4 * smooth(-1, 1, field(71, 2, 1, 12))); c = mixc(c, c * rgb(92, 76, 60) * 1.35, dirt * .85); run = field(72, 2.0, 1.2, 40, ax=2., ay=.16) ; run = smooth(.5, 2.0, run + field(73, 2, .5, 3) * .7); c = mixc(c, c * rgb(120, 112, 104), run * .42); salt = smooth(.9, 2.3, field(74, 2.0, 1.2, 60) + isM * .5); c = mixc(c, rgb(176, 170, 158) * (1 + f3 * .05)[..., None], salt * .38)
-    damp = smooth(.1, 1.5, field(75, 2.6, .4, 5)); moss = smooth(.55, 1.5, field(76, 1.9, 1.5, 50) + (1 - ao) * 2.6 + damp * .8 - 1.0) * (.4 + .6 * smooth(.95, .6, ao)); mc = tone(np.clip(.5 + field(77, 1.2, 20, 200) * .25, 0, 1), (38, 44, 22), (62, 72, 34), (92, 98, 50)); c = mixc(c, mc, moss * .62); h = h + moss * (.0016 + field(78, 1, 60, 230) * .0006); c = mixc(c, c * .66, damp * .55); c = c * (1 - ck * .6 * inn)[..., None]
-    rough = np.clip(.86 - damp * .34 + moss * .1 + f2 * .02 - wear * .05 + isM * .06, .3, 1); return 'castle', c, h, rough, R
+    damp = smooth(.1, 1.5, field(75, 2.6, .4, 5)); moss = smooth(.55, 1.5, field(76, 1.9, 1.5, 50) + (1 - ao) * 2.6 + damp * .8 - 1.0) * (.4 + .6 * smooth(.95, .6, ao)); mc = tone(np.clip(.5 + field(77, 1.7, 8, 110) * .17, 0, 1), (38, 44, 22), (62, 72, 34), (92, 98, 50)); c = mixc(c, mc, moss * .62); h = h + moss * (.0016 + field(78, 1.8, 14, 90) * .0005 + field(79, .8, 90, 230) * .00012); c = mixc(c, c * .66, damp * .55); c = c * (1 - ck * .6 * inn)[..., None]
+    rough = np.clip(.86 - damp * .34 + moss * .1 + f2 * .02 - wear * .05 + isM * .06, .3, 1); h, c, rough = fold(R, .017, .024, h, c, rough); return 'castle', c, h, rough, R
 
 def flags(out):
-    """worn paving, dished by feet, grit in the joints"""
+    """worn paving, dished by feet, sand in the joints"""
     r = rng(8); gx, gy = 16, 8; occ = -np.ones((gy, gx), int); R = []           # quarter-metre squares, tiled with rectangles
     order = [(a, b) for b in range(gy) for a in range(gx)]
     for a, b in order:
@@ -54,11 +61,11 @@ def flags(out):
     d, i, u, v = stones(R, 121, gap=.006, warpk=.010, corner=.022); n = len(R); inn = d > 0; per = lambda s=1, m=0: (r.normal(size=n) * s + m)[i]
     f1 = field(131, 2.6, .7, 10); f2 = field(132, 2.0, 5, 60); f3 = field(133, 1.1, 40, 230); lay = np.floor(field(134, 2.5, .6, 12) * 1.6 + per(1.)) * .0011        # slate splits in sheets
     bev = np.sqrt(np.clip(1 - (1 - np.clip(d / .017, 0, 1)) ** 2, 0, 1)); worn = smooth(.0, .2, d); face = f1 * .0022 + blur(lay, .0016) + f2 * .0006 * (1.3 - worn) + f3 * .00016 - worn * .0022 - pits(135, 60, 1.75) * .0016 + u * per(.007) + v * per(.007); chip = smooth(.8, 2.2, field(136, 1.7, 4, 50)) * (1 - smooth(0, .05, d)); st = .016 * bev + face + per(.0022) - chip * .008; ck = cracks(141, 12, .0016, .7); st = st - ck * .005 * inn
-    grit = .0035 + field(151, .9, 20, 220) * .0012 + field(152, 2.2, .6, 6) * .0028; h = np.where(inn, np.maximum(st, grit), grit); isG = smooth(.0002, .0022, grit - np.where(inn, st, -1.)); h = blur(h, .0006); ao = occlusion(h, 1.2)
+    grit = .0035 + field(151, 2.0, 8, 70) * .0008 + field(153, .7, 70, 230) * .00014 + field(152, 2.2, .6, 6) * .0028; h = np.where(inn, np.maximum(st, grit), grit); isG = smooth(.0002, .0022, grit - np.where(inn, st, -1.)); h = blur(h, .0006); ao = occlusion(h, 1.2)
     base = tone(np.clip(.48 + per(.22) + f1 * .06 + field(161, 2.2, .4, 5) * .1, 0, 1), (62, 60, 58), (92, 88, 83), (116, 110, 101), (138, 130, 117)); hue = per(1.); base = base * (1 + np.stack([hue * .03, hue * .004, -hue * .04], -1)); base *= (1 + f3 * .04 + f2 * .045 - pits(135, 60, 1.75) * .2)[..., None]; scr = np.zeros((H, W))
     for k in range(5): a = r.uniform(-.6, .6) + k * .7; q = field(170 + k, .4, 70, 240, ax=1, ay=1); q = field(180 + k, 1., 1, 240, ax=9 if k % 2 else .15, ay=.15 if k % 2 else 9); scr += np.clip(q - 2.3, 0, 1)
-    base *= (1 + scr * .16)[..., None]; g = tone(np.clip(.5 + field(162, .8, 30, 230) * .24, 0, 1), (44, 37, 30), (78, 66, 53), (112, 98, 80)); c = mixc(base, g, isG); dirt = smooth(.97, .55, ao) * .8 + smooth(.6, 1.9, field(163, 2., .8, 40)) * .45; c = mixc(c, c * rgb(106, 88, 68) * 1.25, np.clip(dirt, 0, 1) * .8)
-    wet = smooth(.35, 1.25, field(164, 2.7, .35, 6) - (h - .012) * 45); c = mixc(c, c * .52, wet * .85); rough = np.clip(.78 - worn * .16 + isG * .16 + f2 * .02 - wet * .62, .07, 1); h = lerp(h, blur(h, .006) + .0006, wet * .9); return 'flags', c, h, rough, R
+    base *= (1 + scr * .16)[..., None]; g = tone(np.clip(.5 + field(162, 1.8, 3, 60) * .15 + field(165, .7, 60, 230) * .06, 0, 1), (44, 37, 30), (78, 66, 53), (112, 98, 80)); c = mixc(base, g, isG); dirt = smooth(.97, .55, ao) * .8 + smooth(.6, 1.9, field(163, 2., .8, 40)) * .45; c = mixc(c, c * rgb(106, 88, 68) * 1.25, np.clip(dirt, 0, 1) * .8)
+    wet = smooth(.35, 1.25, field(164, 2.7, .35, 6) - (h - .012) * 45); c = mixc(c, c * .52, wet * .85); rough = np.clip(.78 - worn * .16 + isG * .16 + f2 * .02 - wet * .62, .07, 1); h = lerp(h, blur(h, .006) + .0006, wet * .9); h, c, rough = fold(R, .010, .011, h, c, rough, .0036, .42, 60); return 'flags', c, h, rough, R
 
 
 def planks(out):
