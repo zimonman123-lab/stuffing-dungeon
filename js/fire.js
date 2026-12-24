@@ -1,0 +1,53 @@
+// Flames, smoke, sparks and the glow in the air round them. The shapes come from a simulation of hot gas; one draw for each room.
+import * as THREE from 'three';
+import { V, U } from './common.js';
+import { COMMON, VCOM, picture } from './surface.js';
+export async function loadFire(base) { const grey = async (k, an) => { const t = await picture(`${base}/fx/${k}.webp`, { an }); t.format = THREE.RedFormat; t.internalFormat = 'R8'; return t; }, [f, c] = await Promise.all([grey('fire', 1), grey('cards', 4)]); U.tF.value = f; U.tC.value = c; }
+export const HALO = 0, TORCH = 1, WICK = 2, SMOKE = 3, SPARK = 4, JET = 5, PILOT = 6, BULB = 7, TONGUE = 8;
+const VS = VCOM + /* glsl */`
+in vec4 iA, iB, iC; in float iD; uniform float uTrap; out vec2 vQ; out vec4 vF; out vec4 vK; out float vW;
+float h1(float x){ return fract(sin(x * 91.345) * 47453.5453); }
+vec4 cell(float f, float sheet, vec2 q){ f = max(f, 0.); float n = sheet < .5 ? 64. : 32., a = sheet < .5 ? mod(floor(f), n) : min(floor(f), n - 1.), b = sheet < .5 ? mod(a + 1., n) : min(a + 1., n - 1.), ox = sheet < .5 ? 0. : 8., oy = sheet > 1.5 ? 4. : 0.; q = clamp(q, vec2(.01, .006), vec2(.99, .994)); return vec4((ox + mod(a, 8.) + q.x) / 16., (oy + floor(a / 8.) + 1. - q.y) / 8., (ox + mod(b, 8.) + q.x) / 16., (oy + floor(b / 8.) + 1. - q.y) / 8.); }
+void main(){
+  float ty = iC.x, sd = iA.w, k = iC.y, pull = 0., spin = 0.; vec2 q = position.xy; vec3 P = (modelMatrix * vec4(iA.xyz, 1.)).xyz, D = mat3(modelMatrix) * iB.xyz, up = vec3(0., 1., 0.); vec2 s = vec2(k); vQ = q * 2.; vF = vec4(0.); vK = vec4(ty, 0., 1., 0.); vec2 uv = q + .5;
+  if (ty < .5) { s = vec2(k * 1.5); pull = .3; vK.z = flick(P); }
+  else if (ty < 1.5) { float f = uTime * mix(58., 72., h1(sd)) + sd * 64.; if (h1(sd + 3.) > .5) uv.x = 1. - uv.x; vF = cell(f, 0., uv); vK.y = fract(f); s = vec2(.30, .56) * k; q.y += .475; P.y -= .012 * k; float w = noise(vec2(uTime * 1.7, sd * 9.)) - .5; P += vec3(w, 0., noise(vec2(uTime * 1.4, sd * 17.)) - .5) * .10 * (q.y * q.y) * k; pull = .056 * k; }
+  else if (ty < 2.5) { s = vec2(.052, .105) * k; q.y += .42; float w = noise(vec2(uTime * 2.3, sd * 9.)) - .5, z = noise(vec2(uTime * 7., sd * 5.)); s.y *= .88 + .2 * z; P += vec3(w, 0., noise(vec2(uTime * 1.9, sd * 23.)) - .5) * .045 * max(q.y, 0.) * q.y * k; vK.z = .85 + .3 * z; }
+  else if (ty < 3.5) { float c = uTime * .17 + sd, a = fract(c), r = h1(floor(c) + sd * 7.); P += vec3(noise(vec2(c * 3., sd * 31.)) - .5, 0., noise(vec2(c * 3., sd * 57.)) - .5) * a * .5; P.y += (.26 + a * 1.25) * k; s = vec2(.5, 1.) * mix(.22, .85, a) * k; spin = (r - .5) * 2.4 + a * .5; vF = cell(6. + a * 22., 2., uv); vK.y = fract(a * 22.); vK.z = .17 * smoothstep(0., .18, a) * (1. - a) * (1. - a); vK.w = exp(-a * 5.); }
+  else if (ty < 4.5) { float c = uTime * .55 + sd, a = fract(c), i = floor(c), r = h1(i + sd * 13.), t = a * 1.8; vec3 v = vec3(h1(i + sd) - .5, 0., h1(i * 1.7 + sd) - .5); P += v * (.10 + t * .32) + vec3(sin(t * 5. + r * 9.), 0., cos(t * 4. + r * 5.)) * .035 * t; P.y += .16 * k + t * (.42 + r * .4); s = vec2(.0055, .011) * (1.2 - a) * step(.45, r) * k; spin = sin(t * 5. + r * 9.); vK.z = (1. - a) * (.6 + .4 * sin(t * 40. * r)); }
+  else if (ty < 5.5) { float T = .46, L = iB.w, c = uTrap / T + iD, a = fract(c) * T, i = floor(c), u = fract((uTrap - a) / iC.z + iC.w), on = 1. - k, r = h1(i * 1.3 + iD * 57. + sd), r2 = h1(i * 2.1 + iD * 31. + sd * 3.), r3 = h1(i * 3.7 + iD * 11.); float x = min(a * 21. + .15, L), h = max(a - (L - .15) / 21., 0.); if (u < on) k = 0.; else k = min(1., (u - on) * iC.z / .06 + .35);
+    vec3 S = normalize(cross(D, up)), W = S * (r - .5) + up * (r2 - .5); P += D * x + W * (.04 + .30 * x / L) + W * h * 2.6 - D * h * (.8 + r3 * 1.4) + up * (h * h * 9. + a * a * .8); float g = .34 + .56 * x / L + h * 2.; s = vec2(.66, mix(2.1, 1.3, smoothstep(0., .08, h)) * (1. - .35 * step(x, .4))) * g * k; up = normalize(D * (1. - smoothstep(0., .06, h)) + W * smoothstep(0., .06, h) * 2. + 1e-3); spin = (r - .5) * mix(.35, 2., smoothstep(0., .1, h)); if (r3 > .5) uv.x = 1. - uv.x; float f = 2. + 27. * a / T; vF = cell(f, 1., uv); vK.y = fract(f); vK.z = (1. - smoothstep(T * .62, T, a)) * k * 1.15; vK.w = r; if (k < .01) s = vec2(0.); }
+  else if (ty > 7.5) { float L = iB.w, u = fract(uTrap / iC.z + iC.w), on = 1. - k, g = u > on ? min(1., (u - on) * iC.z / (L / 21.)) : max(0., 1. - u * iC.z / .16), tail = u > on ? 0. : u * iC.z * 14.; float f = uTime * 88. + sd * 64.; if (h1(sd) > .5) uv.x = 1. - uv.x; vF = cell(f, 0., uv); vK.y = fract(f); vec3 S = normalize(cross(D, up)); float w = noise(vec2(uTime * 6., sd * 31.)) - .5; s = vec2(mix(.75, 1.15, h1(sd + 2.)), (L + .5) * 1.12 * g); q.y += .468; P += D * tail + (S * w + up * (noise(vec2(uTime * 5., sd * 77.)) - .5)) * .22 * max(q.y, 0.) + up * .10 * q.y * q.y; up = D; vK.z = u > on ? 1.1 : g * .9; vK.x = 8.; if (g < .02) s = vec2(0.); }
+  else if (ty < 6.5) { float u = fract(uTrap / iC.z + iC.w), on = 1. - k, w = .55 / iC.z, z = noise(vec2(uTrap * 19., sd * 7.)); float g = u > on - w && u < on ? smoothstep(.2, .6, z + (u - on + w) / w * .6) : 0.; float f = uTime * 52. + sd * 64.; vF = cell(f, 0., uv); vK.y = fract(f); s = vec2(.17, .42) * g * (.6 + .7 * z); up = normalize(D * 1.3 + up * .55); q.y += .44; vK.w = 1.; }
+  else { s = vec2(k * .34); pull = .06; vK.z = .94 + .06 * sin(uTime * 47. + sd * 9.) * noise(vec2(uTime * 3., sd * 40.)); }
+  vec3 E = cameraPosition - P; float dist = length(E); E /= max(dist, .01); vec3 X, Y;
+  if (ty < .5 || (ty > 6.5 && ty < 7.5) || (ty > 2.5 && ty < 3.5)) { X = normalize(cross(vec3(0., 1., 0.), E) + 1e-5); Y = cross(E, X); } else if (ty > 4.5) { X = normalize(cross(up, E) + 1e-5); Y = mix(up, cross(E, X), smoothstep(.75, 1., abs(dot(up, E)))); } else { X = normalize(vec3(E.z, 0., -E.x) + 1e-5); Y = vec3(0., 1., 0.); }
+  float cs = cos(spin), sn = sin(spin); vec2 p = mat2(cs, sn, -sn, cs) * (q * s); vec3 w = P + X * p.x + Y * p.y; vW = ty > 4.5 && ty < 5.5 || ty > 7.5 ? iB.w - dot(w - (modelMatrix * vec4(iA.xyz, 1.)).xyz, mat3(modelMatrix) * iB.xyz) : 9.; vK.z *= exp(-dist * uFogD) * smoothstep(.06, .3, dist); vK.x = ty; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.);
+  if (pull > 0.) { vec4 n = projectionMatrix * viewMatrix * vec4(w + E * min(pull, dist * .5), 1.); gl_Position.z = n.z / n.w * gl_Position.w; } }`;
+const FS = COMMON + /* glsl */`
+uniform sampler2D tF; uniform float uJet; in vec2 vQ; in vec4 vF, vK; in float vW; out vec4 o;
+vec3 burn(float x){ return vec3(min(1., x * 2.05), 1.02 * pow(x, 1.5), .80 * pow(x, 3.3)); }
+vec3 soot(float x){ vec3 c = mix(vec3(1., .30, .03), vec3(1., .56, .13), smoothstep(.05, .35, x)); c = mix(c, vec3(1., .84, .40), smoothstep(.30, .70, x)); return mix(c, vec3(1., .96, .76), smoothstep(.62, 1., x)) * (1. - exp(-3.2 * x)); }
+// between two pictures the fire goes on rising
+float rise(){ float y = vQ.y * .5 + .5, up = .023 * smoothstep(.05, .45, y); return (1. - smoothstep(.93, .985, y)) * mix(texture(tF, vF.xy + vec2(0., up * vK.y * .125)).r, texture(tF, vF.zw - vec2(0., up * (1. - vK.y) * .125)).r, vK.y); }
+void main(){
+  float ty = vK.x, k = vK.z; vec3 c; float a;
+  if (ty < .5) { float r = length(vQ); r = max(1. - r, 0.); c = vec3(1., .52, .19) * (r * r * r * .20 + r * r * .05) * k; a = 0.; }
+  else if (ty > 6.5 && ty < 7.5) { float r = length(vQ), g = max(1. - r, 0.); c = vec3(1., .84, .52) * (g * g * g * .55) * k; a = 0.; }
+  else if (ty > 1.5 && ty < 2.5) { vec2 p = vec2(vQ.x, vQ.y * .5 + .5); float w = .50 * pow(max(p.y - .05, 0.), .42) * pow(max(1. - p.y, 0.), .72) * 1.55, d = abs(p.x) / max(w, .01), f = (1. - smoothstep(.55, 1., d)) * smoothstep(.04, .10, p.y); float core = smoothstep(.22, .62, p.y) * (1. - smoothstep(.0, .95, d)); c = mix(vec3(1., .55, .14), vec3(1., .95, .74), clamp(core * 1.5, 0., 1.)) * f * smoothstep(.10, .38, p.y); c += vec3(.10, .20, .75) * f * (1. - smoothstep(.10, .34, p.y)) * .8; c *= k; a = clamp(max(c.r, c.b), 0., 1.) * .9; }
+  else if (ty > 3.5 && ty < 4.5) { float r = max(1. - length(vQ), 0.); c = vec3(1., .55, .18) * r * 2.2 * k; a = r * k; }
+  else { float x = (ty < 1.5 ? rise() : mix(texture(tF, vF.xy).r, texture(tF, vF.zw).r, vK.y)) * smoothstep(-.02, .45, vW);
+    if (ty > 2.5 && ty < 3.5) { a = x * k; c = mix(vec3(.055, .048, .044), vec3(.5, .24, .09), vK.w) * a; }
+    else if (ty < 1.5) { c = soot(x) * k; a = clamp(dot(c, vec3(.3, .6, .1)) * 1.12, 0., 1.); }
+    else { x = clamp(x * 1.1 * k, 0., 1.); c = burn(x); a = smoothstep(.05, .8, x) * .9; if (uJet > .5) c = vec3(c.g * .95 + .04 * c.r, c.r * .97, c.b * .7 + .10 * c.r); } }
+  if (a + c.r + c.g + c.b < .004) discard; if (uLin > .5) o = vec4(enE(c * c * 7.), min(a * 1.3, 1.)); else o = vec4(c * uFade, a); }`;
+export class Fire {
+  constructor(green) { this.A = []; this.B = []; this.C = []; this.D = []; this.n = 0; this.green = green; }
+  put(ty, p, k, { d = [0, 1, 0], L = 1, per = 1, ph = 0, i = 0 } = {}) { this.A.push(p.x, p.y, p.z, Math.random()); this.B.push(...d, L); this.C.push(ty, k, per, ph); this.D.push(i); this.n++; return this; }
+  torch(p, k, low) { this.put(HALO, V(p.x, p.y + .15 * k, p.z), k).put(TORCH, p, k).put(TORCH, V(p.x, p.y - .015, p.z), k * .78); if (!low) for (let i = 0; i < 3; i++) this.put(SMOKE, p, k); for (let i = 0; i < (low ? 2 : 4); i++) this.put(SPARK, p, k); }
+  wick(p, k = 1) { return this.put(HALO, V(p.x, p.y + .04, p.z), .62).put(WICK, p, k); }
+  bulb(p) { return this.put(BULB, p, 2.2).put(HALO, p, 1); }
+  jet(p, d, L, per, ph, on, low) { const n = low ? 14 : 22; for (let i = 0; i < n; i++) this.put(JET, p, on, { d, L, per, ph, i: i / n }); for (let i = 0; i < (low ? 3 : 4); i++) this.put(TONGUE, p, on, { d, L, per, ph }); for (let i = 0; i < 2; i++) this.put(PILOT, p, on, { d, per, ph }); }
+  build(lo, hi) { if (!this.n) return null; const g = new THREE.InstancedBufferGeometry(), q = [-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, .5, 0]; g.setAttribute('position', new THREE.Float32BufferAttribute(q, 3)); g.setIndex([0, 1, 2, 0, 2, 3]); for (const [k, s] of [['A', 4], ['B', 4], ['C', 4], ['D', 1]]) g.setAttribute('i' + k, new THREE.InstancedBufferAttribute(new Float32Array(this[k]), s)); g.instanceCount = this.n; g.boundingSphere = new THREE.Sphere().setFromPoints([lo, hi]); const m = new THREE.Mesh(g, FM[this.green ? 1 : 0] ||= new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...U, uJet: { value: this.green ? 1 : 0 } }, vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation, side: THREE.DoubleSide })); m.renderOrder = 5; return m; }
+}
+const FM = [];

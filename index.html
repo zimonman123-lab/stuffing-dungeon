@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <title>Stuffing Dungeon</title>
-<meta name="claude:search" content="A first-person and VR dungeon crawler played with arm-swinging movement, in the style of a Gorilla Tag fan game. You are a stuffed monkey getting through random dungeon floors of saws, swinging axes, spikes, crushers, boulders and fire, and every hit bursts cotton stuffing. There are bears, mimic chests, a button shop, two bot friends and a boss. Dark torchlit 3D look.">
+<meta name="claude:search" content="A first-person and VR dungeon crawler played with arm-swinging movement, in the style of a Gorilla Tag fan game. You are a stuffed monkey getting through random dungeon floors of saws, swinging axes, spikes, crushers, boulders and fire, and every hit bursts cotton stuffing. There are bears, mimic chests, a button shop, two bot friends and a boss. Realistic look: torchlit stone halls with soft baked light, moving shadows, sewn furry toys that flop and come apart, and rusty steel.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Chewy&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/game.css">
 <script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
 </head>
@@ -14,7 +14,7 @@
 <div id="hurt"></div>
 <div id="hud" hidden>
   <div id="stuff" aria-label="Stuffing left"></div>
-  <div id="purse"><span id="coins">0</span><span id="key" hidden>key</span></div>
+  <div id="purse"><span id="coins">0</span><span id="key" role="img" aria-label="You have the key" hidden></span></div>
   <div id="where"></div>
   <div id="dot"></div>
   <div id="hint"></div>
@@ -23,7 +23,7 @@
 <div id="touch" hidden><button id="tJump">Jump</button><button id="tHit">Hit</button><button id="tPause" aria-label="Pause">II</button></div>
 <main id="menu">
   <section id="title" class="page">
-    <h1>Stuffing<br>Dungeon</h1>
+    <h1><img src="assets/ui/title.webp" width="1481" height="579" alt="Stuffing Dungeon" fetchpriority="high"></h1>
     <p id="tag">You are a stuffed monkey. The dungeon would like to see what is inside you.</p>
     <nav id="tnav">
       <button id="play" class="big" disabled>Waking up the saws…</button>
