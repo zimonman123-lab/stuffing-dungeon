@@ -6,10 +6,10 @@ const _a = V(), _b = V(), _c = V(), _d = V(), _l = V(), _k = V(), _q = new THREE
 const T = { value: null }; export async function loadDust(base) { T.value = await picture(`${base}/fx/dust.webp`, { an: 2 }); }
 const S = 21, DUST = 0, SPECK = 1, SPARK = 2, DROP = 3, LINE = 4;
 // how many of each there can be at once: clouds, sparks and drops, specks, threads, splinters
-const N = LOW ? { c: 34, s: 60, d: 90, l: 40, r: 50 } : { c: 90, s: 150, d: 220, l: 72, r: 120 };
+const N = LOW ? { c: 34, s: 60, d: 170, l: 40, r: 50 } : { c: 90, s: 150, d: 420, l: 72, r: 120 };
 // what each kind of floor is made of, once it is powder
 const MADE = [{ dust: [.44, .37, .28], rock: 'stone', t: [118, 116, 112] }, { dust: [.32, .28, .20], rock: 'stone', t: [104, 104, 96], hot: true }, { dust: [.50, .35, .20], rock: 'planks', t: [150, 142, 130] }, { dust: [.34, .23, .17], rock: 'rock', t: [128, 118, 112], hot: true }, { dust: [.46, .39, .33], rock: 'planks', t: [140, 134, 128] }];
-const HALF = [3.2, 2.0, 3.2];
+const HALF = [2.5, 1.7, 2.5], AXES = [[0, 'x'], [1, 'y'], [2, 'z']];
 
 export class Air {
   constructor(scene, W, snd) {
@@ -21,7 +21,7 @@ void main(){
   vec3 P = iA.xyz, E = cameraPosition - P; float d = length(E); E /= max(d, .001); vec3 X = normalize(cross(vec3(0., 1., 0.), E) + 1e-5), Y = cross(E, X), w; vec2 q = position.xy; vQ = q * 2.; vU = vec2(0.); vA = vB = vec3(1.); vG = 1.; float gain = 1.;
   if (k < .5) { float c = cos(iB.x), n = sin(iB.x); vec3 A = X * c + Y * n, B = Y * c - X * n; w = P + (A * q.x + B * q.y) * iA.w; vec2 u = clamp(vec2(q.x + .5, .5 - q.y), .006, .994); vU = vec2((mod(iB.y, 4.) + u.x) / 4., (floor(iB.y / 4.) + u.y) / 6.); vA = vec3(lit(A), lit(-A), lit(B)); vB = vec3(lit(-B), lit(E), lit(-E)); al *= smoothstep(.12, .8 + iA.w * .5, d); vG = (w.y - iV.x) / (.04 + iA.w * .30); }
   // smaller than a point on the screen: then it is a fainter point. with the light behind it, it glows
-  else if (k < 1.5) { float s = max(iA.w, d * .00135); al *= iA.w * iA.w / (s * s); w = P + (X * q.x + Y * q.y) * s * 2.6; float n = length(iD); gain = .5 + 3.4 * n * pow(max(dot(-E, iD) / max(n, .05), 0.), 3.); al *= smoothstep(.10, .45, d) * (1. - smoothstep(2.2, 3.4, d)); }
+  else if (k < 1.5) { float s = max(iA.w, d * .0019); al *= iA.w / s; w = P + (X * q.x + Y * q.y) * s * 2.8; float n = length(iD); gain = 2. + 5. * n * pow(max(dot(-E, iD) / max(n, .05), 0.), 2.5); al *= smoothstep(.10, .40, d) * (1. - smoothstep(1.8, 2.6, d)); }
   else { float l = length(iV); vec3 T = l > 1e-4 ? iV / l : Y, Z = cross(T, E); float zl = length(Z); Z = zl > .02 ? Z / zl : X; float s = max(iA.w, d * (k > 3.5 ? .00125 : .0012)); al *= iA.w / s; w = P + T * q.y * (l + s) + Z * q.x * s * (k > 3.5 ? 1.6 : k > 2.5 ? 1.1 : 2.4); }
   vP = w; vec3 ld = uDynP - P, le = uLampP - P; vC = k > 1.5 && k < 2.5 ? iC.rgb : iC.rgb * (iL * flick(P) + uDynC * .55 / (dot(ld, ld) + .2) + uLampC * .6 / (dot(le, le) + .2)) * gain; vK = vec3(al, iB.w, k); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.);
   // clouds are not flat: let them reach a little way in front of what they touch
@@ -77,7 +77,7 @@ void main(){ float dist = distance(cameraPosition, vP), k = vK.z;
       if (!on) { o.on = false; D[q + 3] = 0; this.live[k] = this.live[this.live.length - 1]; this.live.pop(); } }
     this.specks(dt, eye, movers); this.tumble(dt); this.glow *= Math.exp(-dt * 14); this.strings(dt); this.B.needsUpdate = true; }
   // they drift, they sink so slowly you never see it, and a hand that goes by takes them along
-  specks(dt, eye, movers) { const D = this.D, t = U.uTime.value; for (let i = 0; i < N.d; i++) { const o = this.sp[i], q = (N.c + N.s + i) * S, p = o.p; let far = false; for (const [k, c] of [[0, 'x'], [1, 'y'], [2, 'z']]) { const h = HALF[k], e = p[c] - eye[c]; if (e > h || e < -h) { far = true; if (Math.abs(e) > h * 3) p[c] = eye[c] + rnd(-h, h); else p[c] -= Math.sign(e) * h * 2 * .999; } } if (far) { o.a = 0; o.v.set(0, 0, 0); if (!o.s || rnd() < .5) o.s = LOW ? rnd(.0011, .0021) : .0007 + rnd() * rnd() * .0019; }
+  specks(dt, eye, movers) { const D = this.D, t = U.uTime.value; for (let i = 0; i < N.d; i++) { const o = this.sp[i], q = (N.c + N.s + i) * S, p = o.p; let far = false, lost = false; for (const [k, c] of AXES) { const h = HALF[k], e = p[c] - eye[c]; if (e > h || e < -h) { far = true; if (e > h * 3 || e < -h * 3) lost = true; else p[c] -= Math.sign(e) * h * 2 * .999; } } if (lost) p.set(eye.x + rnd(-1, 1) * HALF[0], eye.y + rnd(-1, 1) * HALF[1], eye.z + rnd(-1, 1) * HALF[2]); if (far) { o.a = 0; o.v.set(0, 0, 0); if (!o.s || rnd() < .5) o.s = rnd() < .07 ? rnd(.0028, .0042) : LOW ? rnd(.0013, .0024) : .0009 + rnd() * rnd() * .0021; }
       if (movers) for (const m of movers) { const dx = p.x - m.p.x, dy = p.y - m.p.y, dz = p.z - m.p.z, r = dx * dx + dy * dy + dz * dz; if (r < .16) { const k = (1 - r / .16) * Math.min(1, dt * 9); o.v.x += (m.v.x * .5 - o.v.x) * k; o.v.y += (m.v.y * .5 - o.v.y) * k; o.v.z += (m.v.z * .5 - o.v.z) * k; } }
       const w = o.w; o.v.multiplyScalar(Math.exp(-dt * 1.5)); p.x += (Math.sin(t * .31 + w) * .020 + Math.sin(t * .83 + w * 1.7) * .010 + o.v.x) * dt; p.z += (Math.cos(t * .27 + w * 1.3) * .020 + Math.sin(t * .71 + w * 2.3) * .010 + o.v.z) * dt; p.y += (Math.sin(t * .23 + w * .7) * .014 - .006 + o.v.y) * dt; if (far || (i + this.f) % (LOW ? 24 : 16) === 0) o.in = this.light(N.c + N.s + i, p, o) ? 1 : 0; o.a += (o.in - o.a) * Math.min(1, dt * 1.6); D[q] = p.x; D[q + 1] = p.y; D[q + 2] = p.z; D[q + 3] = o.s; D[q + 6] = o.a * (.55 + .45 * Math.sin(t * (1.1 + w % 1.7) + w * 5)); D[q + 8] = 2.6; D[q + 9] = 2.25; D[q + 10] = 1.8; } }
   tumble(dt) { const B = this.busy, W = this.W; if (!B?.length) return; for (let k = B.length - 1; k >= 0; k--) { const i = B[k], o = this.r[i]; o.t += dt; o.v.y -= 9.8 * dt; const l = Math.hypot(o.v.x, o.v.z) * dt; o.d += l; if (o.d > o.m) { o.v.x *= -.32; o.v.z *= -.32; o.d = 0; o.m = this.way(o.p, o.v); } o.p.addScaledVector(o.v, dt); const a = o.w.length(); if (a > .01) o.q.premultiply(_q.setFromAxisAngle(_a.copy(o.w).multiplyScalar(1 / a), a * dt)); const h = o.s.y * .6;
