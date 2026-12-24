@@ -36,21 +36,25 @@ vec3 bump(vec3 N, vec3 P, vec2 uv, vec2 n){ vec3 a = dFdx(P), b = dFdy(P); vec2 
 const NONE = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1); NONE.needsUpdate = true; const NCUBE = new THREE.CubeTexture(Array.from({ length: 6 }, () => { const c = document.createElement('canvas'); c.width = c.height = 1; return c; })); NCUBE.needsUpdate = true;
 export const roomU = () => ({ tL: { value: NONE }, tD: { value: NONE }, uLs: { value: new THREE.Vector2(1, 1) }, tE: { value: NCUBE }, uRL: { value: V(-9, -9, -9) }, uRH: { value: V(9, 9, 9) }, uRC: { value: V() } });
 // ---------------------------------------------------------------- what does not move: light comes from the bake
-export const statMat = ru => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...U, ...ru }, vertexShader: VCOM + /* glsl */`
+export const statMat = ru => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, defines: { RIPS: LOW ? 2 : 4 }, uniforms: { ...U, ...ru }, vertexShader: VCOM + /* glsl */`
 in vec4 nrm, tint; in vec2 luv, lm; uniform sampler2D tL, tD; uniform vec2 uLs; out vec3 vP, vN, vR; out vec2 vU, vM; out vec4 vT, vL, vD; flat out float vF;
 void main(){ vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; vR = position; vN = mat3(modelMatrix) * nrm.xyz; vU = luv; vT = tint; vF = nrm.w; vM = lm / 32. * uLs; vL = vD = vec4(0.); if (vF > .5) { ivec2 i = ivec2(lm / 32.); vL = texelFetch(tL, i, 0); vD = texelFetch(tD, i, 0); } gl_Position = projectionMatrix * viewMatrix * w; }`, fragmentShader: COMMON + SPEC + SHADOW + /* glsl */`
-uniform sampler2DArray tA, tN; uniform sampler2D tL, tD; in vec3 vP, vN, vR; in vec2 vU, vM; in vec4 vT, vL, vD; flat in float vF; out vec4 o;
+uniform sampler2DArray tA, tN; uniform sampler2D tL, tD; uniform vec4 uRip[RIPS]; in vec3 vP, vN, vR; in vec2 vU, vM; in vec4 vT, vL, vD; flat in float vF; out vec4 o;
 uniform mat4 modelMatrix;
 void main(){
-  float L = floor(vT.a * 255. + .5), pl = step(99.5, L); vec3 q = vec3(vU, pl > .5 ? 8. : L); vec4 a = texture(tA, q), n = texture(tN, q), l = vF > .5 ? vL : texture(tL, vM), d = vF > .5 ? vD : texture(tD, vM);
+  float L = floor(vT.a * 255. + .5), pl = step(99.5, L); vec3 q = vec3(vU, pl > .5 ? 8. : L); vec4 l = vF > .5 ? vL : texture(tL, vM), d = vF > .5 ? vD : texture(tD, vM), a = texture(tA, q), n = texture(tN, q, d.a * 2.6);
   if (L > 199.) { o = finish(vT.rgb * vT.rgb * 8., distance(cameraPosition, vP)); return; } if (pl > .5) { a.a = clamp(vU.x, .06, 1.); n = vec4(.5, .5, 1., 1.); }
   vec3 N0 = normalize(vN), v = cameraPosition - vP; float dist = length(v); v /= max(dist, .001); vec3 N = pl > .5 ? N0 : bump(N0, vP, vU, n.xy * 2. - 1.);
+  // where it is wetter than stone can drink, water stands: dark, flat, a mirror, with a ring for every drop that falls in
+  float wet = 0.; if (pl < .5) N = normalize(mix(N, N0, d.a * .5)); if (d.a > .6 && N0.y > .9 && L < 99.) { float up = (d.a - .76) * 5. + (.80 - n.z) * 1.1 + (noise(vP.xz * 9.) - .5) * .30 + (noise(vP.xz * 27.) - .5) * .10; wet = smoothstep(0., max(.05, min(fwidth(up), .5)), up); if (wet > .01) { vec3 W = N0; W.xz += (vec2(noise(vP.xz * 2.3 + uTime * .11), noise(vP.xz * 2.3 + 31. - uTime * .09)) - .5) * .012; for (int i = 0; i < RIPS; i++) { vec2 e = vP.xz - uRip[i].xz; float t = uTime - uRip[i].w, q = length(e); if (t < 0. || t > 2.4 || abs(vP.y - uRip[i].y) > .15) continue; float x = (q - t * .34) * 52.; W.xz += e / max(q, .02) * sin(x) * exp(-x * x * .035) * exp(-t * 1.7) * .20 * smoothstep(0., .03, q); } N = normalize(mix(N, normalize(W), wet)); } }
   vec3 D = mat3(modelMatrix) * (d.xyz * 2. - 1.); float dl = min(length(D), .97); D /= max(length(D), .001); float n0 = max(dot(N0, D), .14), n1 = max(dot(N, D), 0.);
   vec3 E = unE(l.rgb) * flick(vP); E *= shade(vP, N0, lum(E)); vec3 Ed = E * dl / n0; float ao = n.z; vec3 El = E * mix(1., min(n1 / n0, 2.6), dl);
   // l.a: grime and soot. d.a: damp
-  float r = a.a, met = pl > .5 ? step(109.5, L) : abs(q.z - 6.) < .5 ? 1. - smoothstep(.46, .72, r) : 0.; vec3 alb = (pl > .5 ? vT.rgb * vT.rgb : a.rgb * a.rgb * vT.rgb * 2.) * (.25 + 1.05 * l.a); alb *= 1. - .45 * d.a * (1. - met); r = clamp(r - d.a * .42, .1, 1.);
+  float r = a.a, met = pl > .5 ? step(109.5, L) : abs(q.z - 6.) < .5 ? 1. - smoothstep(.46, .72, r) : 0.; vec3 alb = (pl > .5 ? vT.rgb * vT.rgb : a.rgb * a.rgb * vT.rgb * 2.) * (.25 + 1.05 * l.a); alb *= 1. - .36 * min(d.a, .8) * (1. - met); r = mix(max(r - d.a * .32, min(r, .31)), .03, wet); alb *= 1. - .22 * wet; ao = mix(ao, 1., wet);
   El += spot(vP, N, uDynP, uDynC, .1) + spot(vP, N, uLampP, uLampC, .25); vec3 F0 = mix(vec3(.04), alb * 1.25, met), c = alb * El * ao * (1. - met * .62);
-  float nv = max(dot(N, v), 0.), f5 = 1. - nv; f5 *= f5 * f5 * f5 * f5; vec3 F = F0 + (max(vec3(1. - r), F0) - F0) * f5; c += Ed * n1 * ggx(N, D, v, r) * F * ao; c += seen(vP, reflect(-v, N), r) * F * ao * ao * (1. - r * .35) * (1. - met * .45);
+  float nv = max(dot(N, v), 0.), f5 = 1. - nv; f5 *= f5 * f5 * f5 * f5; vec3 F = F0 + (max(vec3(1. - r), F0) - F0) * f5 + wet * .035; c += Ed * n1 * ggx(N, D, v, r) * F * ao * (1. - wet); vec3 R = reflect(-v, N); c += seen(vP, R, r) * F * ao * ao * (1. - r * .35) * (1. - met * .45);
+  // fire and sparks that are there only for a moment, seen in water and in polished iron
+  if (uDynC.r + uDynC.g > .01) { vec3 w = uDynP - vP; float h = max(dot(w, R), 0.), e = dot(w, w) - h * h, k = 1.6 + 40. * r * r; c += uDynC * 1.6 * exp(-e * 9. / k) / k * F * ao; }
   o = finish(c, dist); }` });
 
 // cobwebs and stains: a grey picture says where there is something
@@ -114,4 +118,4 @@ export async function loadSurfaces(r, base, hi, onStep) {
   const mk = () => { const t = new THREE.WebGLArrayRenderTarget(W, H, n, { depthBuffer: false, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, generateMipmaps: true, anisotropy: Math.min(hi ? 8 : 2, r.capabilities.getMaxAnisotropy()) }); t.texture.mipmapsAutoUpdate = false; return t; }, A = mk(), N = mk();
   const pa = new Pass('uniform sampler2D c, n; out vec4 o; void main(){ vec2 u = vec2(vUv.x, 1. - vUv.y); o = vec4(texture(c, u).rgb, texture(n, vec2(clamp(u.x * .5, .0008, .4992), .8 + clamp(u.y, .002, .998) * .2)).r); }', { c: { value: null }, n: { value: null } }), pn = new Pass('uniform sampler2D n; out vec4 o; void main(){ vec2 u = vec2(vUv.x, clamp(1. - vUv.y, .001, .999)); o = vec4(texture(n, vec2(u.x, u.y * .4)).r, texture(n, vec2(u.x, .4 + u.y * .4)).r, texture(n, vec2(.5 + clamp(u.x * .5, .0008, .4992), .8 + clamp(u.y, .002, .998) * .2)).r, 1.); }', { n: { value: null } });
   let left = n; await Promise.all(LAYERS.map(async (k, i) => { const [c, m] = await Promise.all([picture(`${d}${k}_c.webp`, { mip: false }), picture(`${d}${k}_n.webp`, { mip: false })]); left--; pa.u.c.value = c; pa.u.n.value = m; pn.u.n.value = m; A.texture.mipmapsAutoUpdate = N.texture.mipmapsAutoUpdate = !left; pa.run(r, A, i); pn.run(r, N, i); c.dispose(); m.dispose(); c.image.close?.(); m.image.close?.(); onStep?.(++done / n); }));
-  U.tA = { value: A.texture }; U.tN = { value: N.texture }; }
+  U.tA.value = A.texture; U.tN.value = N.texture; }

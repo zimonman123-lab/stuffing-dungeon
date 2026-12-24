@@ -22,7 +22,7 @@ void main(){
   else { s = vec2(k * .34); pull = .06; vK.z = .94 + .06 * sin(uTime * 47. + sd * 9.) * noise(vec2(uTime * 3., sd * 40.)); }
   vec3 E = cameraPosition - P; float dist = length(E); E /= max(dist, .01); vec3 X, Y;
   if (ty < .5 || (ty > 6.5 && ty < 7.5) || (ty > 2.5 && ty < 3.5)) { X = normalize(cross(vec3(0., 1., 0.), E) + 1e-5); Y = cross(E, X); } else if (ty > 4.5) { X = normalize(cross(up, E) + 1e-5); Y = mix(up, cross(E, X), smoothstep(.75, 1., abs(dot(up, E)))); } else { X = normalize(vec3(E.z, 0., -E.x) + 1e-5); Y = vec3(0., 1., 0.); }
-  float cs = cos(spin), sn = sin(spin); vec2 p = mat2(cs, sn, -sn, cs) * (q * s); vec3 w = P + X * p.x + Y * p.y; vW = ty > 4.5 && ty < 5.5 || ty > 7.5 ? iB.w - dot(w - (modelMatrix * vec4(iA.xyz, 1.)).xyz, mat3(modelMatrix) * iB.xyz) : 9.; vK.z *= exp(-dist * uFogD) * smoothstep(.06, .3, dist); vK.x = ty; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.);
+  float cs = cos(spin), sn = sin(spin); vec2 p = mat2(cs, sn, -sn, cs) * (q * s); vec3 w = P + X * p.x + Y * p.y; vW = ty > 4.5 && ty < 5.5 || ty > 7.5 ? iB.w - dot(w - (modelMatrix * vec4(iA.xyz, 1.)).xyz, mat3(modelMatrix) * iB.xyz) : 9.; vK.z *= exp(-dist * uFogD) * smoothstep(.06, .3, dist); vK.x = ty; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); if (uLin > .5 && (ty > 7.5 || (ty > 4.5 && ty < 6.5))) gl_Position = vec4(2., 2., 2., 1.);
   if (pull > 0.) { vec4 n = projectionMatrix * viewMatrix * vec4(w + E * min(pull, dist * .5), 1.); gl_Position.z = n.z / n.w * gl_Position.w; } }`;
 const FS = COMMON + /* glsl */`
 uniform sampler2D tF; uniform float uJet; in vec2 vQ; in vec4 vF, vK; in float vW; out vec4 o;
@@ -39,8 +39,9 @@ void main(){
   else { float x = (ty < 1.5 ? rise() : mix(texture(tF, vF.xy).r, texture(tF, vF.zw).r, vK.y)) * smoothstep(-.02, .45, vW);
     if (ty > 2.5 && ty < 3.5) { a = x * k; c = mix(vec3(.055, .048, .044), vec3(.5, .24, .09), vK.w) * a; }
     else if (ty < 1.5) { c = soot(x) * k; a = clamp(dot(c, vec3(.3, .6, .1)) * 1.12, 0., 1.); }
-    else { x = clamp(x * 1.1 * k, 0., 1.); c = burn(x); a = smoothstep(.05, .8, x) * .9; if (uJet > .5) c = vec3(c.g * .95 + .04 * c.r, c.r * .97, c.b * .7 + .10 * c.r); } }
-  if (a + c.r + c.g + c.b < .004) discard; if (uLin > .5) o = vec4(enE(c * c * 7.), min(a * 1.3, 1.)); else o = vec4(c * uFade, a); }`;
+    else { x = clamp(x * 1.1 * k, 0., 1.); c = burn(x); a = smoothstep(.05, .8, x) * .9; // copper salts in the glue: emerald at the edge, nearly white in the middle, and a little honest orange where the tips cool
+      if (uJet > .5) { float t = vQ.y * .5 + .5, main = step(7.5, ty); c = vec3(.10 * x + .86 * pow(x, 1.9), min(1., x * 1.30) * (.50 + .46 * x), .10 * x + .68 * pow(x, 2.2)); c = mix(c, vec3(.55 * x * x, .80 * x * (.4 + .6 * x), .95 * x), .36 * main * (1. - smoothstep(.02, .26, t))); c = mix(c, soot(x) * vec3(.95, .92, .9), (main * .55 * smoothstep(.45, .95, t) + (1. - main) * smoothstep(.35, .9, vK.w)) * (1. - smoothstep(.35, .85, x))); } } }
+  if (a + c.r + c.g + c.b < .004) discard; if (uLin > .5) { a = min(a * 1.3, 1.); if (a < .02) discard; o = vec4(enE(c * c * 7.) * a, a); } else o = vec4(c * uFade, a); }`;
 export class Fire {
   constructor(green) { this.A = []; this.B = []; this.C = []; this.D = []; this.n = 0; this.green = green; }
   put(ty, p, k, { d = [0, 1, 0], L = 1, per = 1, ph = 0, i = 0 } = {}) { this.A.push(p.x, p.y, p.z, Math.random()); this.B.push(...d, L); this.C.push(ty, k, per, ph); this.D.push(i); this.n++; return this; }

@@ -22,12 +22,28 @@ const A6 = Array.from({ length: 6 }, () => V()), LU = a => a.x * .3 + a.y * .59 
 export function litAt(R, p, c, d) { lightAt(R, p, A6); c.set(0, 0, 0); for (const a of A6) c.add(a); c.multiplyScalar(1 / 6); const m = Math.max(1e-4, LU(c) * 2); d.set(LU(A6[0]) - LU(A6[1]), LU(A6[2]) - LU(A6[3]), LU(A6[4]) - LU(A6[5])).multiplyScalar(1 / m); }
 
 // ---------------------------------------------------------------- hot glue: thick, shiny, and it breathes
-export const glueMat = (ru, col) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...U, ...ru, uCol: { value: V(...col) } }, vertexShader: 'out vec3 vP; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }', fragmentShader: COMMON + SPEC + /* glsl */`uniform vec3 uCol; in vec3 vP; out vec4 o;
-float hgt(vec2 p){ vec2 q = p + vec2(noise(p * .7 + uTime * .03), noise(p * .7 + 40. - uTime * .025)) * 1.6; return noise(q * 1.1 + uTime * .02) * .50 + noise(q * 2.6 - uTime * .03) * .30 + noise(q * 6.) * .12; }
+// half: half its size, posts: whatever stands in it [x, z, half as wide]. round those and along the walls it cools first
+export const glueMat = (ru, col, half = [9, 9], posts = []) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, defines: { NS: Math.max(1, posts.length), LITE: LOW ? 1 : 0 }, uniforms: { ...U, ...ru, uCol: { value: V(...col) }, uB: { value: new THREE.Vector2(...half) }, uS: { value: posts.length ? posts.map(p => V(...p)) : [V(0, 0, -99)] } }, vertexShader: 'out vec3 vP, vR; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; vR = position; gl_Position = projectionMatrix * viewMatrix * w; }', fragmentShader: COMMON + SPEC + /* glsl */`uniform vec3 uCol, uS[NS]; uniform vec2 uB; in vec3 vP, vR; out vec4 o;
+float ridge(vec2 p){ return 1. - abs(noise(p) * 2. - 1.); }
 vec2 h2(vec2 i){ return vec2(hash(i + 3.1), hash(i + 17.7)); }
-void main(){ vec2 p = vP.xz; vec3 v = cameraPosition - vP; float dist = length(v); v /= max(dist, .001); float e = .02 + dist * .004, h = hgt(p); vec3 N = normalize(vec3((h - hgt(p + vec2(e, 0.))) / e * .13, 1., (h - hgt(p + vec2(0., e))) / e * .13)); float thin = smoothstep(.30, .72, h), rim = 0., pop = 0.;
-  for (int k = 0; k < 2; k++) { vec2 g = p * (k == 0 ? 1.15 : 2.7) + float(k) * 7.3, i = floor(g), r = h2(i), c = i + .5 + (h2(i + 9.) - .5) * .34; float t = fract(uTime * (.05 + .09 * r.x) + r.y * 5.), R = (.10 + .22 * r.x * r.x) * smoothstep(0., .75, t); vec2 d = (g - c) / max(R, .001); float q = dot(d, d); if (q < 1. && t < .95) { N = normalize(vec3(d.x, sqrt(max(1. - q, 0.)) * .9 + .12, d.y)); thin = mix(thin, 1., .55 * (1. - q)); rim = max(rim, smoothstep(.72, 1., q) * .5); } else if (t >= .95) { float w = (t - .95) * 20., x = sqrt(q); pop = max(pop, (1. - w) * exp(-pow((x - .9 - w * .8) * 5., 2.))); } }
-  N = normalize(N + vec3(pop * .3, 0., pop * .2)); float nv = max(dot(N, v), 0.), f5 = 1. - nv; f5 *= f5 * f5 * f5 * f5; vec3 c = uCol * uCol * .06 + uCol * (.055 + .20 * thin + .16 * thin * thin * thin + rim * .16 + pop * .18) * (.55 + .45 * nv); vec3 R = reflect(-v, N); R.y = abs(R.y); c += seen(vP, R, .06) * (.06 + .94 * f5) * 1.5; c += spot(vP, N, uDynP, uDynC, .2) * uCol * .1; o = finish(c, dist); }` });
+// how high it stands, how hot it is, and the wrinkles of the skin that floats on it
+vec3 goo(vec2 p, float cool){ vec2 w = vec2(noise(p * .6 + uTime * .020), noise(p * .6 + 40. - uTime * .017)) - .5, q = p + w * 2.4;
+#if LITE
+  float f = noise(q * .95 + uTime * .013) * .66 + noise(q * 2.5 - uTime * .016) * .34 - cool * .30, wr = ridge(vec2(q.x * 3.1 + q.y * 1.3, q.y * 6.3));
+#else
+  float f = noise(q * .95 + uTime * .013) * .58 + noise(q * 2.3 - uTime * .016) * .28 + noise(q * 5.7) * .14 - cool * .30, wr = ridge(vec2(q.x * 3.1 + q.y * 1.3, q.y * 6.3)) * .65 + ridge(vec2(q.x * 7.7 - q.y * 2.1, q.y * 13.)) * .35;
+#endif
+  float skin = 1. - smoothstep(.40, .55, f); return vec3(f * .5 + skin * (.05 + .10 * wr), f, wr); }
+void main(){ vec2 p = vP.xz; vec3 v = cameraPosition - vP; float dist = length(v); v /= max(dist, .001);
+  float d = min(uB.x - abs(vR.x), uB.y - abs(vR.z)); for (int i = 0; i < NS; i++) { vec2 k = abs(vR.xz - uS[i].xy) - uS[i].z; d = min(d, length(max(k, 0.))); }
+  float cool = 1. - smoothstep(0., .8, d), e = .018 + dist * .004; vec3 g = goo(p, cool); float far = 1. / (1. + dist * .05); vec3 N = normalize(vec3((g.x - goo(p + vec2(e, 0.), cool).x) / e * .42 * far, 1., (g.x - goo(p + vec2(0., e), cool).x) / e * .42 * far));
+  float skin = 1. - smoothstep(.40, .55, g.y), heat = smoothstep(.46, .80, g.y), dome = 0., film_ = 0., pop = 0.;
+  for (int k = 0; k < 2 - LITE; k++) { vec2 u = p * (k == 0 ? 1.15 : 2.7) + float(k) * 7.3, i = floor(u), r = h2(i), c = i + .5 + (h2(i + 9.) - .5) * .34; float t = fract(uTime * (.05 + .09 * r.x) + r.y * 5.), R = (.08 + .20 * r.x * r.x) * smoothstep(0., .75, t); vec2 b = (u - c) / max(R, .001); float q = dot(b, b); if (q < 1. && t < .95) { N = normalize(vec3(b.x, sqrt(max(1. - q, 0.)) * .9 + .14, b.y)); dome = 1.; film_ = 1. - q; skin *= .35; } else if (t >= .95) { float w = (t - .95) * 20., x = sqrt(q); pop = max(pop, (1. - w) * exp(-pow((x - .9 - w * .8) * 5., 2.))); } }
+  N = normalize(N + vec3(pop * .3, 0., pop * .2)); float nv = max(dot(N, v), 0.), f5 = 1. - nv; f5 *= f5 * f5 * f5 * f5; float ao = mix(.30, 1., smoothstep(0., .45, d)), seam = exp(-pow((g.y - .485) / .045, 2.)), lum = dot(uCol, vec3(.34)), crack = skin * pow(1. - g.z, 3.);
+  vec3 amb = seen(vP, normalize(vec3(N.x, .8, N.z)), .95), c = uCol * (.10 + .16 * skin) * amb;
+  vec3 glow = uCol * (.028 + .10 * seam + .30 * crack + .17 * heat + .40 * heat * heat) + vec3(.30, .30, .09) * lum * heat * heat * heat; glow *= mix(1., .45 + 1.1 * film_, dome * .8); c += glow * mix(.55, 1., ao);
+  c += seen(vP, reflect(-v, N) * vec3(1., sign(reflect(-v, N).y), 1.), mix(.04, .34, skin)) * (.045 + .9 * f5) * mix(1.7, .75, skin) * ao; c += spot(vP, N, uDynP, uDynC, .2) * uCol * .1;
+  float froth = 1. - smoothstep(.015, .085, d - noise(p * 8.) * .07); c = mix(c, (uCol * .40 + .05) * (amb + .06) * (.55 + .6 * noise(p * 31.)), froth * .55); o = finish(c, dist); }` });
 
 // ---------------------------------------------------------------- brush strokes on wood, lit like everything else
 export const HAND = '"Caveat Brush", "Segoe Print", "Bradley Hand", cursive';

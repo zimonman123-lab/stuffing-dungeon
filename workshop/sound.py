@@ -235,6 +235,22 @@ def groan(i): d = U(1.6, 2.4); t = tt(d); f = U(70, 120) * (1 + .12 * np.sin(np.
 @takes('blub', 5, -27)
 def blub(i): f = LU(110, 260); s = tt(.4); ph = np.cumsum(f * (1 + 2.2 * s)) / SR; x = np.sin(TAU * ph) * np.exp(-s / .06) * np.clip(s / .006, 0, 1); return add(x, filt(white(len(s)), 200, 1200, 1) * bell(s, .004, .012), .05, .12)
 
+# ---------------------------------------------------------------- what comes loose when something heavy lands. these have their own dice, so nothing above or below changes when one is added
+@takes('tick', 8, -27)
+def tick(i):
+    x = np.zeros(N(.5)); f = LU(800, 2300); s = 0; a = 1.
+    for k in range(int(R.integers(1, 4))): add(x, tap(stone(f * U(.92, 1.08), .07, .0045), .35, .5), s, a); s += U(.055, .13) * .8 ** k; a *= U(.28, .55)
+    return x
+@takes('grit', 4, -24)
+def gritfall(i):
+    d = U(1.2, 1.8); t = tt(d); x = rubble(d, 110, 900, 5200, .32); x = x / (np.abs(x).max() + 1e-9) * .5; x += filt(white(len(t)), 1500, 7500, 1) * bell(t, .05, .26) * .10 * (1 + .6 * np.clip(drift(len(t), 24), -1, 2))
+    [add(x, tap(stone(LU(600, 1800), .08, .006), .5, .5), s, U(.10, .45) * np.exp(-s * 1.4)) for s in R.exponential(.36, 10) if s < d - .1]; return x
+@takes('thunk', 4, -19)
+def thunk(i): x = np.zeros(N(.6)); add(x, tap(iron(U(900, 1250), 9, .4, .07), .35, .5), 0, .5); add(x, tap(stone(U(420, 620), .14, .011), .5, .6), 0, 1.); add(x, thump(210, 95, .2, .022), 0, .8); y = rubble(.4, 9, 1300, 5200, .11); return add(x, y / (np.abs(y).max() + 1e-9), .02, .22)
+@takes('spark', 5, -26)
+def scrape(i): d = U(.15, .40); t = tt(d); n = white(len(t)); e = bell(t, .008, d * .34) * (1 + .55 * np.sin(TAU * U(46, 88) * t)); x = sweep(n, LU(3000, 4700), 2.6) * e + filt(n, 5000, 11500, 1) * e * .35; return add(x, tap(iron(U(1500, 2300), 7, d, .05), .3, .4), 0, .16)
+LATE = {'tick': 101, 'grit': 102, 'thunk': 103, 'spark': 104}
+
 # ---------------------------------------------------------------- loops: made in a circle, so there is no seam
 def ring(n, lo, hi, slope=0.): f = np.fft.rfftfreq(n, 1 / SR); a = (1 / (1 + (lo / np.maximum(f, 1e-3)) ** 4)) * (1 / (1 + (f / hi) ** 4)) * np.maximum(f, 1) ** slope; x = np.fft.irfft((R.normal(size=len(f)) + 1j * R.normal(size=len(f))) * np.sqrt(a), n); return x / x.std()
 def reson(x, f0, q): n = len(x); f = np.fft.rfftfreq(n, 1 / SR); return np.fft.irfft(np.fft.rfft(x) / (1 + 1j * q * (f / f0 - f0 / np.maximum(f, 1e-3))), n)
@@ -287,11 +303,13 @@ if __name__ == '__main__':
     out = sys.argv[1]; only = sys.argv[2].split(',') if len(sys.argv) > 2 else None; GAP = N(.06); parts = [np.zeros(N(.2))]; parts[0][N(.1)] = .9; pos = len(parts[0]); table = {}; rep = []
     for name, (L, level) in BANK.items():
         if only and name not in only: continue
-        table[name] = []
+        table[name] = []; was = R.bit_generator.state
+        if name in LATE: R.bit_generator.state = np.random.default_rng(LATE[name]).bit_generator.state
         for f, i in L:
             x = trim(f(i)); g = db(level - loud(x)); x = x * g; pk = np.abs(x).max()
             if pk > .97: x = np.tanh(x / pk * 1.35) / np.tanh(1.35) * .97
             rep.append((name, i, round(len(x) / SR, 2), round(20 * np.log10(pk), 1), round(float((np.abs(np.fft.rfft(x)) ** 2 @ np.fft.rfftfreq(len(x), 1 / SR)) / (np.abs(np.fft.rfft(x)) ** 2).sum())))); table[name].append([round(pos / SR, 4), round(len(x) / SR, 4)]); parts += [x, np.zeros(GAP)]; pos += len(x) + GAP
+        if name in LATE: R.bit_generator.state = was
     allx = np.concatenate(parts + [np.zeros(N(.2))]); np.save(f'{out}/sfx.npy', allx.astype(np.float32)); mp3(f'{out}/sfx.mp3', allx, 96)
     if not only:
         for name, x, lv, br in (('saw', saw_loop(), -20, 96), ('fire', fire_loop(), -22, 96), ('wind', wind_loop(), -26, 128)):
